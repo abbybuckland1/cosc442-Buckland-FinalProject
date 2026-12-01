@@ -13,6 +13,12 @@
 - Use .\mvnw.cmd spotbugs:spotbugs for SpotBugs.
 - Write meaningful tests with clear assertions rather than tests that only increase coverage.
 - Add regression tests when fixing defects.
+- Run JMH benchmarks when modifying performance-sensitive
+  gameplay methods.
+- Compare benchmark results before and after refactoring.
+- Investigate potential performance regressions.
+- Do not enforce strict performance thresholds.
+- Use Java 17 for consistent benchmark comparisons.
 
 ## Code Changes
 
