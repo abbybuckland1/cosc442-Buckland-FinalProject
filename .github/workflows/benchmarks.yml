@@ -1,0 +1,44 @@
+name: Performance Benchmarks
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  benchmark:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+
+      - name: Make Maven Wrapper executable
+        run: chmod +x mvnw
+
+      - name: Install game project
+        run: ./mvnw -B -Dmaven.test.skip=true -Djacoco.skip=true install
+
+      - name: Build JMH benchmarks
+        run: ./mvnw -B -f benchmarks/pom.xml clean package
+
+      - name: Run JMH benchmarks
+        run: |
+          set -o pipefail
+          java -jar benchmarks/target/benchmarks.jar -foe true -rf json -rff benchmarks/target/jmh-results.json | tee benchmarks/target/jmh-output.txt
+
+      - name: Upload benchmark results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: halls7800-performance-report
+          path: |
+            benchmarks/target/jmh-results.json
+            benchmarks/target/jmh-output.txt

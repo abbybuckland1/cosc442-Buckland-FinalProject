@@ -29,3 +29,18 @@ The workflow:
 
 Quality reports are reviewed to monitor improvements
 and identify potential regressions.
+
+## Performance Benchmarking
+
+JMH is used to monitor gameplay performance.
+
+The separate Performance Benchmarks GitHub Actions workflow:
+- Runs automatically on pushes and pull requests.
+- Uses Java 17.
+- Executes JMH benchmark scenarios.
+- Uploads performance reports for review.
+
+Performance results are compared before and after
+refactoring to identify potential regressions.
+
+No strict performance thresholds are enforced.
