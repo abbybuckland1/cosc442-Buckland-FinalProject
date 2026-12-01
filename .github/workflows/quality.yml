@@ -26,3 +26,30 @@ jobs:
         run: ./mvnw -B clean test
 
       # Additional steps can be added here.
+
+      - name: Upload JaCoCo coverage report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: halls7800-coverage-report
+          path: target/site/jacoco/
+
+      - name: Run PIT mutation testing
+        run: ./mvnw test-compile org.pitest:pitest-maven:mutationCoverage
+
+      - name: Upload PIT report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: halls7800-pit-report
+          path: target/pit-reports/
+
+      - name: Run SpotBugs
+        run: ./mvnw compile spotbugs:spotbugs -Dspotbugs.htmlOutput=true
+
+      - name: Upload SpotBugs report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: halls7800-spotbugs-report
+          path: target/reports/spotbugs.html
