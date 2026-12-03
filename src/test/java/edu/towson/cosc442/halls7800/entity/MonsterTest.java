@@ -14,6 +14,12 @@ class MonsterTest {
     @ParameterizedTest
     @CsvSource({"OFF_BY_ONE_GOBLIN,false,WANDERING", "OFF_BY_ONE_GOBLIN,true,SLEEPING",
         "ROOTKIT_LURKER,false,SLEEPING"})
+    /**
+     * Tests that alerting a sleeping or wandering monster transitions it to the hunting state.
+     * @param type the type of the monster being tested
+     * @param asleep whether the monster starts asleep
+     * @param initial the monster's initial state before alerting
+     */
     void alertTransitionsSleepingAndWanderingMonstersToHunting(
             MonsterType type, boolean asleep, Monster.State initial) {
         Monster monster = new Monster(type, new Position(2, 1), asleep);
@@ -29,6 +35,13 @@ class MonsterTest {
         "FIREWALL_ELEMENTAL,FIRE,BURNING,true", "FIREWALL_ELEMENTAL,POISON,POISONED,true",
         "OFF_BY_ONE_GOBLIN,FIRE,BURNING,false", "OFF_BY_ONE_GOBLIN,POISON,POISONED,false"
     })
+    /**
+     * Tests that a monster immune to certain damage types also resists corresponding status effects.
+     * @param type the type of the monster being tested
+     * @param damage the type of damage applied
+     * @param effect the status effect to be applied
+     * @param immune expected immunity status to the damage and effect
+     */
     void damageImmunityAlsoPreventsMatchingStatus(
             MonsterType type, DamageType damage, EffectType effect, boolean immune) {
         Monster monster = new Monster(type, new Position(2, 1), false);
@@ -40,6 +53,9 @@ class MonsterTest {
     }
 
     @Test
+    /**
+     * Verifies that repeated fear effects keep the longest duration and that leaving the fleeing state resets its counter.
+     */
     void repeatedFearKeepsTheLongerDurationAndLeavingFleeResetsItsCounter() {
         Monster monster = new Monster(MonsterType.OFF_BY_ONE_GOBLIN, new Position(2, 1), false);
         monster.frighten(3);

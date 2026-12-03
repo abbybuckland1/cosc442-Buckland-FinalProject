@@ -31,6 +31,12 @@ class CombatTest {
 
     @ParameterizedTest
     @CsvSource({"false,0,ATTACK_MISSED", "true,2,ATTACK_HIT"})
+    /**
+     * Performs an attack and verifies the resulting events, monster survival, and damage reporting.
+     * @param hit Indicates whether the attack hits.
+     * @param damage The amount of damage dealt by the attack.
+     * @param eventType The type of game event to expect for the attack outcome.
+     */
     void attackAlertsSurvivingMonsterAndReportsOutcome(
             boolean hit, int damage, GameEvent.Type eventType) {
         GameSession game = openRoom();
@@ -52,6 +58,10 @@ class CombatTest {
 
     @ParameterizedTest
     @ValueSource(booleans = {false, true})
+    /**
+     * Executes a lethal attack that removes the monster from the game and appropriately credits the player or companion with kills and experience.
+     * @param companionKill Flag indicating if the killing blow is delivered by the companion instead of the player.
+     */
     void lethalAttackRemovesMonsterAndCreditsPlayerOrCompanion(boolean companionKill) {
         GameSession game = openRoom();
         Monster monster = addMonster(game, MonsterType.OFF_BY_ONE_GOBLIN);
@@ -89,6 +99,9 @@ class CombatTest {
     }
 
     @Test
+    /**
+     * Processes a lethal hit on the player, reporting actual damage taken and ending the game run.
+     */
     void lethalHitOnPlayerReportsActualDamageAndEndsTheRun() {
         GameSession game = openRoom();
         Monster monster = addMonster(game, MonsterType.GIANT_RAT);
@@ -110,6 +123,9 @@ class CombatTest {
     }
 
     @Test
+    /**
+     * Handles a lethal hit on the companion by removing it from the game schedule while keeping the player alive and the game running.
+     */
     void lethalHitOnCompanionRemovesItsTurnAndLeavesPlayerInGame() {
         GameSession game = openRoom();
         Monster monster = addMonster(game, MonsterType.GIANT_RAT);
@@ -131,6 +147,9 @@ class CombatTest {
     }
 
     @Test
+    /**
+     * Simulates defeating the registrar boss, which drops a diploma on the altar and records the boss defeat in game stats.
+     */
     void defeatingRegistrarDropsDiplomaOnAltarAndRecordsBossDefeat() {
         GameSession game = session("#######", "#.....#", "#@..._#", "#.....#", "#######");
         Monster registrar = addMonster(game, MonsterType.HOLLOW_REGISTRAR);
@@ -151,6 +170,13 @@ class CombatTest {
 
     @ParameterizedTest
     @CsvSource({"3,0,true,false", "4,0,true,true", "4,1,true,true", "4,2,true,false", "4,0,false,false"})
+    /**
+     * Tests whether an ooze monster splits into two based on surviving health, generation limits, and available space.
+     * @param survivingHp The HP remaining after damage to determine splitting eligibility.
+     * @param generation The current generation count of the ooze monster.
+     * @param space Indicates if there is available space adjacent to split into.
+     * @param splits Expected outcome indicating if the ooze should split.
+     */
     void oozeSplitsOnlyWithEnoughHealthBelowGenerationLimitAndWithSpace(
             int survivingHp, int generation, boolean space, boolean splits) {
         GameSession game = space ? openRoom() : session("#######", "#######", "##@.###", "#######", "#######");
@@ -179,6 +205,12 @@ class CombatTest {
 
     @ParameterizedTest
     @CsvSource({"0,1,0", "10,1,10", "20,1,15", "20,0,0"})
+    /**
+     * Validates the behavior of a thief monster stealing gold only after receiving damage and dropping stolen gold upon death.
+     * @param startingGold Initial amount of gold the player has before theft.
+     * @param damage Damage dealt to trigger theft behavior.
+     * @param stolen Expected amount of gold stolen by the thief.
+     */
     void thiefRequiresDamageStealsOnceAndDropsStolenGold(int startingGold, int damage, int stolen) {
         GameSession game = openRoom();
         Monster thief = addMonster(game, MonsterType.SESSION_HIJACKER);
@@ -203,6 +235,9 @@ class CombatTest {
     }
 
     @Test
+    /**
+     * Verifies that a successful hit inflicts a poison effect, reports it, and applies poison damage on the victim's subsequent action.
+     */
     void successfulOnHitEffectReportsPoisonAndTicksOnTheVictimsNextAction() {
         GameSession game = openRoom();
         Monster attacker = addMonster(game, MonsterType.LINKED_LIST_CENTIPEDE);
@@ -224,38 +259,78 @@ class CombatTest {
         assertEquals(1, game.player().effects().remaining(EffectType.POISONED));
     }
 
+    /**
+     * Creates and returns a new GameSession with a predefined open room layout for testing purposes.
+     * @return A new game session initialized with an open room layout.
+     */
     private GameSession openRoom() {
         return session("#######", "#.....#", "#@....#", "#.....#", "#######");
     }
 
+    /**
+     * Initializes a GameSession using a specified floor layout and default tester player.
+     * @param layout String array representing the floor plan layout.
+     * @return A game session based on the provided layout.
+     */
     private GameSession session(String... layout) {
         return new GameSession(1L, new FixedFloorSource().add("Arena", layout), "Tester");
     }
 
+    /**
+     * Adds a monster of the specified type at a fixed position to the given game session.
+     * @param game The game session to add the monster to.
+     * @param type The type of monster to add.
+     * @return The monster instance added to the game session.
+     */
     private Monster addMonster(GameSession game, MonsterType type) {
         Monster monster = new Monster(type, TARGET, false);
         game.addMonster(monster);
         return monster;
     }
 
+    /**
+     * Configures the game's RNG to produce scripted attack hits for predictable combat testing.
+     * @param game The game session to configure RNG for.
+     */
     private void scriptHit(GameSession game) {
         game.setRng(RandomStream.COMBAT, new ScriptedRng(0, 99, 0));
     }
 
+    /**
+     * Creates an attack profile with fixed damage values for controlled combat tests.
+     * @param damage The fixed damage value to use for the attack profile.
+     * @return An AttackProfile instance with specified fixed damage.
+     */
     private AttackProfile fixedDamage(int damage) {
         return new AttackProfile(10, damage, damage, DamageType.ARCANE, 0, null, 0, 0, 0, "strike");
     }
 
+    /**
+     * Subscribes and collects game events emitted during the session for observation and assertions.
+     * @param game The game session to observe events from.
+     * @return A list of game events collected during the session.
+     */
     private List<GameEvent> listen(GameSession game) {
         List<GameEvent> events = new ArrayList<>();
         game.events().subscribe(events::add);
         return events;
     }
 
+    /**
+     * Filters out message-type events from a list, returning only core gameplay-related game events.
+     * @param events The list of game events to filter.
+     * @return A list of filtered game events excluding message types.
+     */
     private List<GameEvent> gameplayEvents(List<GameEvent> events) {
         return events.stream().filter(event -> event.type() != GameEvent.Type.MESSAGE).toList();
     }
 
+    /**
+     * Retrieves all gold quantities present at a specific position in the game session.
+     * @param game The game session to query.
+     * @param position The position within the game to check for gold.
+     * @return A list of gold quantities located at the specified position.
+     */
     private List<Integer> goldAt(GameSession game, Position position) {
         return game.contents().itemsAt(position).stream().filter(Gold.class::isInstance)
                 .map(Gold.class::cast).map(Gold::quantity).toList();

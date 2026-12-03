@@ -16,6 +16,9 @@ import org.junit.jupiter.params.provider.ValueSource;
 class EffectManagerTest {
 
     @Test
+    /**
+     * Verifies that applying poison repeatedly intensifies its magnitude while preserving the initial duration.
+     */
     void repeatedPoisonIntensifies() {
         EffectManager effects = new EffectManager();
         effects.apply(EffectType.POISONED, 4, 1);
@@ -27,6 +30,10 @@ class EffectManagerTest {
 
     @ParameterizedTest
     @ValueSource(ints = {-1, 0})
+    /**
+     * Checks that applying an effect with an invalid duration throws an exception and does not modify the existing effect.
+     * @param duration The invalid duration value to apply, which should be non-positive.
+     */
     void invalidDurationLeavesExistingEffectIntact(int duration) {
         EffectManager effects = new EffectManager();
         effects.apply(EffectType.POISONED, 2, 3);
@@ -39,6 +46,10 @@ class EffectManagerTest {
 
     @ParameterizedTest
     @ValueSource(ints = {1, 2})
+    /**
+     * Tests that poison deals damage at each tick including the final one, then expires afterward.
+     * @param duration The duration of the poison effect in ticks.
+     */
     void poisonDealsDamageOnItsFinalTickThenExpires(int duration) {
         Player player = new Player("Tester", new Position(1, 1));
         EffectManager effects = player.effects();
@@ -57,6 +68,11 @@ class EffectManagerTest {
 
     @ParameterizedTest
     @CsvSource({"1,49", "2,50", "3,50"})
+    /**
+     * Ensures that extending the haste effect caps its duration correctly and maintains a positive cost reduction.
+     * @param extension The number of additional ticks to extend the haste effect.
+     * @param expectedDuration The expected capped duration after extension.
+     */
     void extendingHasteCapsDurationAndKeepsTheCostPositive(int extension, int expectedDuration) {
         EffectManager effects = new EffectManager();
         assertEquals(EffectManager.Outcome.APPLIED, effects.apply(EffectType.HASTED, 48, 1));
@@ -69,6 +85,13 @@ class EffectManagerTest {
 
     @ParameterizedTest
     @CsvSource({"1,5,3,5", "5,1,5,3"})
+    /**
+     * Verifies that refreshing an effect keeps the greater duration and magnitude independently when reapplying.
+     * @param duration The duration of the effect being reapplied.
+     * @param magnitude The magnitude of the effect being reapplied.
+     * @param expectedDuration The expected resulting duration after refresh.
+     * @param expectedMagnitude The expected resulting magnitude after refresh.
+     */
     void refreshKeepsTheGreaterDurationAndMagnitudeIndependently(
             int duration, int magnitude, int expectedDuration, int expectedMagnitude) {
         EffectManager effects = new EffectManager();
@@ -80,6 +103,9 @@ class EffectManagerTest {
     }
 
     @Test
+    /**
+     * Confirms that reapplying a stun effect does not extend its duration or increase its magnitude.
+     */
     void stunReapplicationDoesNotProlongIt() {
         EffectManager effects = new EffectManager();
         effects.apply(EffectType.STUNNED, 1, 1);
@@ -90,6 +116,9 @@ class EffectManagerTest {
     }
 
     @Test
+    /**
+     * Tests that wetness removes burning and prevents it from being reapplied while wet.
+     */
     void wetnessExtinguishesFireAndBlocksReapplication() {
         EffectManager effects = new EffectManager();
         effects.apply(EffectType.BURNING, 3, 2);
@@ -103,6 +132,12 @@ class EffectManagerTest {
 
     @ParameterizedTest
     @CsvSource({"0,0,5", "4,0,1", "5,0,0", "6,1,0"})
+    /**
+     * Validates that shield effect correctly absorbs incoming damage, tracks remaining points, and breaks when depleted.
+     * @param incoming The incoming damage points to absorb.
+     * @param remainder The expected damage points remaining after absorption.
+     * @param shieldPoints The expected remaining shield points after absorption.
+     */
     void shieldAbsorptionTracksRemainingPointsAndBreaksAtZero(
             int incoming, int remainder, int shieldPoints) {
         EffectManager effects = new EffectManager();

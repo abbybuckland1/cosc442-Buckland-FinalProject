@@ -20,11 +20,20 @@ class TurnSchedulerTest {
         private final int cost;
         private int actions;
 
+        /**
+         * Creates a CountingActor that counts its actions and acts with a fixed cost.
+         * @param cost the fixed amount of time this actor spends acting
+         */
         CountingActor(int cost) {
             this.cost = cost;
         }
 
         @Override
+        /**
+         * Records the action with the actor's name and current scheduler time, then spends fixed time acting.
+         * @param session the current game session in which the actor acts
+         * @return the fixed amount of time spent by this traced action
+         */
         protected int act(GameSession session) {
             actions++;
             return cost;
@@ -32,6 +41,9 @@ class TurnSchedulerTest {
     }
 
     @Test
+    /**
+     * Verifies that actors with lower action cost get to act more frequently in the scheduler.
+     */
     void fasterActorActsMoreOften() {
         GameSession game = new GameSession(1L, new FixedFloorSource().add("Room", "#####", "#@..#", "#####"), "Tester");
         CountingActor fast = new CountingActor(50);
@@ -48,6 +60,9 @@ class TurnSchedulerTest {
     }
 
     @Test
+    /**
+     * Tests that the player wins action time ties and that earlier added actors run in insertion order.
+     */
     void playerWinsTiesAndEarlierActorsRunInInsertionOrder() {
         GameSession game = emptyRoom();
         TurnScheduler scheduler = game.scheduler();
@@ -71,6 +86,9 @@ class TurnSchedulerTest {
     }
 
     @Test
+    /**
+     * Ensures that invalid timing inputs cause exceptions and do not alter the schedule.
+     */
     void rejectedTimingInputsLeaveTheScheduleUnchanged() {
         TurnScheduler scheduler = new TurnScheduler();
         Actor actor = new CountingActor(100);
@@ -87,6 +105,10 @@ class TurnSchedulerTest {
 
     @ParameterizedTest
     @CsvSource({"0", "1"})
+    /**
+     * Validates that zero and one tick are accepted as valid input for add and delay methods in the scheduler.
+     * @param ticks the number of ticks to add or delay the actor
+     */
     void acceptsZeroAndOneTickForAddAndDelay(int ticks) {
         TurnScheduler scheduler = new TurnScheduler();
         Actor actor = new CountingActor(100);
@@ -101,6 +123,9 @@ class TurnSchedulerTest {
     }
 
     @Test
+    /**
+     * Checks that an actor removed from the scheduler does not act even if it is scheduled before the player.
+     */
     void removedActorDoesNotActEvenWhenDueBeforeThePlayer() {
         GameSession game = emptyRoom();
         TurnScheduler scheduler = game.scheduler();
@@ -119,6 +144,9 @@ class TurnSchedulerTest {
     }
 
     @Test
+    /**
+     * Verifies clearing old floor actors preserves the player actor and maintains current scheduler time.
+     */
     void clearingOldFloorActorsKeepsThePlayerAndCurrentTime() {
         GameSession game = emptyRoom();
         TurnScheduler scheduler = game.scheduler();
@@ -139,13 +167,28 @@ class TurnSchedulerTest {
         assertEquals(200, scheduler.now());
     }
 
+    /**
+     * Creates a new game session with a simple empty room setup for testing.
+     * @return a new GameSession initialized with a fixed empty room and a test player
+     */
     private GameSession emptyRoom() {
         return new GameSession(1L, new FixedFloorSource().add("Room", "#####", "#@..#", "#####"), "Tester");
     }
 
+    /**
+     * Creates an actor that records its actions with timestamps to a list for testing purposes.
+     * @param name the identifier string for this actor's actions
+     * @param actions the list to record action descriptions and timestamps
+     * @return TODO
+     */
     private Actor tracingActor(String name, List<String> actions) {
         return new Actor() {
             @Override
+            /**
+             * Records the action with the actor's name and current scheduler time, then spends fixed time acting.
+             * @param session the current game session in which the actor acts
+             * @return the fixed amount of time spent by this traced action
+             */
             protected int act(GameSession session) {
                 actions.add(name + "@" + session.scheduler().now());
                 return 100;

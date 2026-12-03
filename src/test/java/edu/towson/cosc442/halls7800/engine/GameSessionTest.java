@@ -15,6 +15,9 @@ class GameSessionTest {
     private GameSession game;
 
     @BeforeEach
+    /**
+     * Executes setUp.
+     */
     void setUp() {
         FixedFloorSource source = new FixedFloorSource()
                 .add("Hub",
@@ -29,6 +32,9 @@ class GameSessionTest {
     }
 
     @Test
+    /**
+     * Executes movingIntoOpenFloorTakesATurn.
+     */
     void movingIntoOpenFloorTakesATurn() {
         CommandResult result = game.submit(new MoveCommand(Direction.EAST));
 
@@ -38,6 +44,9 @@ class GameSessionTest {
     }
 
     @Test
+    /**
+     * Executes walkingIntoAClosedDoorOpensIt.
+     */
     void walkingIntoAClosedDoorOpensIt() {
         game.submit(new MoveCommand(Direction.EAST));
         game.submit(new MoveCommand(Direction.EAST));
