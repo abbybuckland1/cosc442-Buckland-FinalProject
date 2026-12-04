@@ -288,9 +288,11 @@ class GameSessionMovementTest {
         assertEquals(Terrain.DOOR_CLOSED, game.floor().terrainAt(EAST));
         assertEquals(List.of(50L), actorTurns);
         assertFalse(game.player().effects().has(EffectType.STUNNED));
+        assertEquals(List.of("W"), game.recording());
 
         assertAction(game, move(game, Direction.EAST), START, 100, 2, 200);
         assertEquals(Terrain.DOOR_OPEN, game.floor().terrainAt(EAST));
+        assertEquals(List.of("W", "M:EAST"), game.recording());
     }
 
     @ParameterizedTest

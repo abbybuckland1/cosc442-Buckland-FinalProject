@@ -136,6 +136,8 @@ public class GameSession {
         }
         CommandResult result;
         if (player.effects().has(EffectType.STUNNED)) {
+            // Replay this spent turn without recording the command that stun blocked.
+            recording.add("W");
             result = CommandResult.acted(player.actionCost(), "You are stunned and cannot act!");
         } else {
             recording.add(command.encode());
