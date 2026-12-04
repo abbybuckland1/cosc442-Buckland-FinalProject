@@ -51,17 +51,32 @@ public final class Combat {
                                           AttackProfile profile, boolean ranged) {
         AttackResult result = CombatResolver.resolve(attacker, defender, profile, session.rng(RandomStream.COMBAT));
         report(session, attacker, defender, profile, result, ranged);
-        if (defender.isPlayer() && result.hit()) {
-            session.signal(GameEvent.Type.PLAYER_HURT, defender.position());
-        } else if (attacker.isPlayer() || attacker instanceof Companion || defender.isPlayer()) {
-            session.signal(result.hit() ? GameEvent.Type.ATTACK_HIT : GameEvent.Type.ATTACK_MISSED, defender.position());
-        }
+        signalAttack(session, attacker, defender, result);
         if (attacker.isPlayer()) {
             session.stats().addDamageDealt(result.damage());
         } else if (defender.isPlayer()) {
             session.stats().addDamageTaken(result.damage());
         }
 
+        reactToAttack(session, defender, result);
+        if (attacker instanceof Monster monster && defender.isPlayer() && result.hit()) {
+            MonsterAbilities.afterHittingPlayer(session, monster, result);
+        }
+        if (result.killed()) {
+            handleDeath(session, attacker, defender);
+        }
+        return result;
+    }
+
+    private static void signalAttack(GameSession session, Creature attacker, Creature defender, AttackResult result) {
+        if (defender.isPlayer() && result.hit()) {
+            session.signal(GameEvent.Type.PLAYER_HURT, defender.position());
+        } else if (attacker.isPlayer() || attacker instanceof Companion || defender.isPlayer()) {
+            session.signal(result.hit() ? GameEvent.Type.ATTACK_HIT : GameEvent.Type.ATTACK_MISSED, defender.position());
+        }
+    }
+
+    private static void reactToAttack(GameSession session, Creature defender, AttackResult result) {
         if (defender instanceof Monster monster && monster.isAlive()) {
             monster.alert();
             monster.setLastKnownPlayerPosition(session.player().position());
@@ -69,19 +84,16 @@ public final class Combat {
                 MonsterAbilities.afterHit(session, monster, result);
             }
         }
-        if (attacker instanceof Monster monster && defender.isPlayer() && result.hit()) {
-            MonsterAbilities.afterHittingPlayer(session, monster, result);
+    }
+
+    private static void handleDeath(GameSession session, Creature attacker, Creature defender) {
+        if (defender.isPlayer()) {
+            session.playerKilled("slain by " + attacker.object());
+        } else if (defender instanceof Companion) {
+            session.companionKnockedOut();
+        } else if (defender instanceof Monster monster) {
+            session.killMonster(monster, attacker);
         }
-        if (result.killed()) {
-            if (defender.isPlayer()) {
-                session.playerKilled("slain by " + attacker.object());
-            } else if (defender instanceof Companion) {
-                session.companionKnockedOut();
-            } else if (defender instanceof Monster monster) {
-                session.killMonster(monster, attacker);
-            }
-        }
-        return result;
     }
 
     private static void report(GameSession session, Creature attacker, Creature defender, AttackProfile profile,

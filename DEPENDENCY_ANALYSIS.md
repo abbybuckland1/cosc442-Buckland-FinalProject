@@ -153,7 +153,7 @@ weaknesses, class dependencies, and code complexity.
 | High | Guardian bypass defect | Traps, StairsCommand | Verify and enforce guardian restrictions. | Allows unintended floor progression. | #8 |
 | High | Test effectiveness | Prioritized gameplay classes | Investigate surviving mutants and improve assertions. | 9% mutation coverage and 40% test strength. | #2 |
 | Medium | Shielding defect | CombatResolver | Investigate and fix poison through shielding. | Incorrect combat behavior. | #9 |
-| Medium | Maintainability | GameSession, UseItemCommand, Traps | Simplify complex methods while preserving functionality. | Complexity makes testing and maintenance difficult. | #13 |
+| Medium | Maintainability | `MoveCommand.execute()`, `MonsterAi.takeTurn()`, `Combat.attackWith()` | Extract private helpers while preserving gameplay behavior. | These frequently used methods had baseline CCM values of 21, 21, and 19. See [Refactoring Analysis](REFACTORING_ANALYSIS.md). | #13 |
 | Medium | Static analysis | Classes identified by SpotBugs | Investigate and address significant warnings. | 48 initial warnings. | #3 |
 | Medium | New quality tool | To be determined | Investigate and integrate a new quality tool. | Improve the existing quality assessment process. | #14 |
 | Low | User interface | GameView | Investigate minor visual issues if time permits. | Limited impact on gameplay. | Not currently planned |

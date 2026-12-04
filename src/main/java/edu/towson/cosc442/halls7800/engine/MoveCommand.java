@@ -33,22 +33,26 @@ public record MoveCommand(Direction direction) implements Command {
     }
 
     @Override
+    /**
+     * Encodes the move command into a string representation.
+     * @return A string representing the encoded move command.
+     */
     public String encode() {
         return "M:" + direction.name();
     }
 
     @Override
+    /**
+     * Executes the move command in the given game session, handling movement and interactions.
+     * @param session the current game session
+     * @return The result of executing the move command, indicating success or failure and any messages.
+     */
     public CommandResult execute(GameSession session) {
         Player player = session.player();
         Floor floor = session.floor();
         int cost = player.actionCost();
-        Direction actual = direction;
-        boolean stumbled = false;
-        if (player.effects().has(EffectType.CONFUSED)
-                && session.rng(RandomStream.EFFECTS).percent(MonsterAi.CONFUSED_PERCENT)) {
-            actual = Direction.values()[session.rng(RandomStream.EFFECTS).nextInt(Direction.values().length)];
-            stumbled = actual != direction;
-        }
+        Direction actual = chooseDirection(session, player);
+        boolean stumbled = actual != direction;
 
         Position from = player.position();
         Position target = from.step(actual);
@@ -65,14 +69,60 @@ public record MoveCommand(Direction direction) implements Command {
         }
         Monster monster = session.monsterAt(target);
         if (monster != null) {
-            if (!floor.canStep(from, actual, false)) {
-                return stumbled ? CommandResult.acted(cost, "You stumble about in confusion.")
-                        : CommandResult.rejected("You can't reach " + monster.object() + " from here.");
-            }
-            Combat.attack(session, player, monster, false);
-            return CommandResult.acted(player.attackCost());
+            return bumpAttack(session, player, monster, floor.canStep(from, actual, false), stumbled, cost);
         }
+        return moveOnTerrain(session, player, floor, from, target, actual, stumbled, cost);
+    }
 
+    /**
+     * Determines the actual direction of movement, possibly altered by player confusion effects.
+     * @param session the current game session
+     * @param player the player executing the move
+     * @return The chosen direction for the player's movement, which may differ from the intended direction if confused.
+     */
+    private Direction chooseDirection(GameSession session, Player player) {
+        if (player.effects().has(EffectType.CONFUSED)
+                && session.rng(RandomStream.EFFECTS).percent(MonsterAi.CONFUSED_PERCENT)) {
+            return Direction.values()[session.rng(RandomStream.EFFECTS).nextInt(Direction.values().length)];
+        }
+        return direction;
+    }
+
+    /**
+     * Performs an attack on a monster when the player moves into its tile, handling reachability and confusion.
+     * @param session the current game session
+     * @param player the player attacking
+     * @param monster the monster being attacked
+     * @param reachable whether the monster can be reached for attack
+     * @param stumbled whether the player is confused and stumbled
+     * @param cost the action cost of the attempted attack
+     * @return The result of the attack attempt, including action cost and success message.
+     */
+    private static CommandResult bumpAttack(GameSession session, Player player, Monster monster,
+                                            boolean reachable, boolean stumbled, int cost) {
+        if (!reachable) {
+            return stumbled ? CommandResult.acted(cost, "You stumble about in confusion.")
+                    : CommandResult.rejected("You can't reach " + monster.object() + " from here.");
+        }
+        Combat.attack(session, player, monster, false);
+        return CommandResult.acted(player.attackCost());
+    }
+
+    /**
+     * Handles player movement onto different terrain types, including doors and locked vaults.
+     * @param session the current game session
+     * @param player the player moving
+     * @param floor the current floor of the game
+     * @param from the starting position of the player
+     * @param target the target position to move to
+     * @param actual the actual direction of movement
+     * @param stumbled whether the player is confused and stumbled
+     * @param cost the action cost of moving
+     * @return The result of the movement attempt, including any messages or rejections.
+     */
+    private static CommandResult moveOnTerrain(GameSession session, Player player, Floor floor,
+                                               Position from, Position target, Direction actual,
+                                               boolean stumbled, int cost) {
         if (!floor.isInBounds(target)) {
             return CommandResult.rejected("You can't go that way.");
         }
@@ -104,6 +154,15 @@ public record MoveCommand(Direction direction) implements Command {
         return CommandResult.acted(cost, message);
     }
 
+    /**
+     * Attempts to unlock a locked vault door using the player's keys.
+     * @param session the current game session
+     * @param player the player attempting to unlock the door
+     * @param floor the floor containing the door
+     * @param door the position of the locked door
+     * @param cost the action cost of unlocking
+     * @return The result of the unlock attempt, indicating success or failure with messages.
+     */
     private static CommandResult unlock(GameSession session, Player player, Floor floor, Position door, int cost) {
         for (KeyItem key : player.inventory().ofType(KeyItem.class)) {
             if (key.opens(floor.depth()) && !key.isMaster()) {
@@ -122,6 +181,15 @@ public record MoveCommand(Direction direction) implements Command {
         return CommandResult.rejected("The door is locked. Somewhere on this floor there must be a key.");
     }
 
+    /**
+     * Opens the vault door and updates the game state accordingly.
+     * @param session the current game session
+     * @param floor the floor containing the vault door
+     * @param door the position of the vault door
+     * @param cost the action cost to open the vault
+     * @param text the message to display upon opening
+     * @return The result of opening the vault door with an action message.
+     */
     private static CommandResult openVault(GameSession session, Floor floor, Position door, int cost, String text) {
         floor.setTerrain(door, Terrain.DOOR_OPEN);
         session.quests().onVaultUnlocked();
@@ -129,6 +197,15 @@ public record MoveCommand(Direction direction) implements Command {
         return CommandResult.acted(cost, text);
     }
 
+    /**
+     * Opens a closed door if reachable and updates the game state.
+     * @param session the current game session
+     * @param floor the floor containing the door
+     * @param door the position of the door to open
+     * @param dir the direction from which the door is approached
+     * @param cost the action cost to open the door
+     * @return The result of the door opening action including success or rejection message.
+     */
     private static CommandResult openDoor(GameSession session, Floor floor, Position door, Direction dir, int cost) {
         if (dir.isDiagonal()) {
             return CommandResult.rejected("You can't reach the door from that angle.");
@@ -138,6 +215,11 @@ public record MoveCommand(Direction direction) implements Command {
         return CommandResult.acted(cost, "You open the door.");
     }
 
+    /**
+     * Generates an arrival message based on the terrain the player has moved onto.
+     * @param terrain the terrain type at the arrival position
+     * @return A message describing the terrain on arrival, or null if none applies.
+     */
     private static String arrivalMessage(Terrain terrain) {
         switch (terrain) {
             case STAIRS_DOWN:
