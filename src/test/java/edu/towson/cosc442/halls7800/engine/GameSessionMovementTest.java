@@ -7,8 +7,14 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import edu.towson.cosc442.halls7800.effect.EffectType;
 import edu.towson.cosc442.halls7800.entity.Companion;
+import edu.towson.cosc442.halls7800.entity.Monster;
+import edu.towson.cosc442.halls7800.entity.MonsterType;
 import edu.towson.cosc442.halls7800.gen.FixedFloorSource;
+import edu.towson.cosc442.halls7800.item.Gold;
+import edu.towson.cosc442.halls7800.item.Item;
 import edu.towson.cosc442.halls7800.item.KeyItem;
+import edu.towson.cosc442.halls7800.item.Potion;
+import edu.towson.cosc442.halls7800.quest.Quest;
 import edu.towson.cosc442.halls7800.world.Direction;
 import edu.towson.cosc442.halls7800.world.Floor;
 import edu.towson.cosc442.halls7800.world.Position;
@@ -86,6 +92,7 @@ class GameSessionMovementTest {
         GameSession game = openRoom();
         game.floor().setTerrain(EAST, Terrain.DOOR_CLOSED);
         List<Long> actorTurns = watchActor(game, 50);
+        List<GameEvent> doorEvents = watchDoorChanges(game);
 
         assertAction(game, move(game, Direction.EAST), START, 100, 1, 100);
         assertEquals(Terrain.DOOR_OPEN, game.floor().terrainAt(EAST));
@@ -93,6 +100,7 @@ class GameSessionMovementTest {
 
         assertAction(game, move(game, Direction.EAST), EAST, 100, 2, 200);
         assertEquals(List.of(50L, 150L), actorTurns);
+        assertEquals(List.of(new GameEvent(GameEvent.Type.DOOR_CHANGED, null, EAST, 0)), doorEvents);
     }
 
     @ParameterizedTest
@@ -134,6 +142,9 @@ class GameSessionMovementTest {
             boolean wrongKey, boolean matchingKey, boolean masterKey) {
         GameSession game = openRoom();
         game.floor().setTerrain(EAST, Terrain.DOOR_LOCKED);
+        Quest vaultQuest = game.quests().get(Quest.Id.SECURE_VAULTS);
+        vaultQuest.start();
+        List<GameEvent> doorEvents = watchDoorChanges(game);
         if (wrongKey) {
             assertTrue(game.player().inventory().add(new KeyItem(1)));
         }
@@ -158,6 +169,9 @@ class GameSessionMovementTest {
             expectedKeys.add(KeyItem.MASTER);
         }
         assertEquals(expectedKeys, remainingKeys);
+        assertEquals(unlocked ? 1 : 0, vaultQuest.progress());
+        assertEquals(unlocked ? List.of(new GameEvent(GameEvent.Type.DOOR_CHANGED, null, EAST, 0))
+                : List.of(), doorEvents);
     }
 
     @ParameterizedTest
@@ -215,9 +229,19 @@ class GameSessionMovementTest {
      * Ensures that stepping onto stairs does not change floors until a stair command is issued, and returning uses the original exit position.
      */
     void steppingOntoStairsStaysOnFloorUntilStairCommandAndReturnUsesExit() {
-        GameSession game = new GameSession(1L, new FixedFloorSource()
-                .add("Hub", "#####", "#@>.#", "#####")
-                .add("Below", "#####", "#<..#", "#####"), "Tester");
+        Monster hubMonster = burningDummyAt(new Position(5, 1));
+        Monster belowMonster = burningDummyAt(new Position(5, 1));
+        FixedFloorSource source = new FixedFloorSource() {
+            @Override
+            public FloorContents populate(Floor floor) {
+                FloorContents contents = new FloorContents();
+                contents.addMonster(floor.depth() == 0 ? hubMonster : belowMonster);
+                return contents;
+            }
+        };
+        source.add("Hub", "#######", "#@>.#.#", "#######")
+                .add("Below", "#######", "#<..#.#", "#######");
+        GameSession game = new GameSession(1L, source, "Tester");
         Floor hub = game.floor();
         assertTrue(game.recruitCompanion());
         Companion companion = game.companion();
@@ -227,14 +251,24 @@ class GameSessionMovementTest {
         assertAction(game, move(game, Direction.EAST), EAST, 100, 1, 100);
         assertSame(hub, game.floor());
         assertEquals(Terrain.STAIRS_DOWN, game.floor().terrainAt(EAST));
+        assertEquals(9, hubMonster.hp());
+        assertEquals(10, belowMonster.hp());
 
         assertAction(game, game.submit(StairsCommand.descend()), START, 100, 2, 200);
         assertEquals(1, game.depth());
+        assertFalse(game.scheduler().contains(hubMonster));
+        assertTrue(game.scheduler().contains(belowMonster));
+        assertEquals(9, belowMonster.hp());
+        assertEquals(9, hubMonster.hp());
         assertTrue(oldFloorActor.isEmpty());
         assertCompanionOnCurrentFloor(game, companion);
 
         assertAction(game, game.submit(StairsCommand.ascend()), EAST, 100, 3, 300);
         assertSame(hub, game.floor());
+        assertTrue(game.scheduler().contains(hubMonster));
+        assertFalse(game.scheduler().contains(belowMonster));
+        assertEquals(8, hubMonster.hp());
+        assertEquals(9, belowMonster.hp());
         assertTrue(oldFloorActor.isEmpty());
         assertCompanionOnCurrentFloor(game, companion);
     }
@@ -248,6 +282,7 @@ class GameSessionMovementTest {
         game.floor().setTerrain(EAST, Terrain.DOOR_CLOSED);
         game.player().effects().apply(EffectType.STUNNED, 1, 1);
         List<Long> actorTurns = watchActor(game, 50);
+        List<GameEvent> doorEvents = watchDoorChanges(game);
 
         assertAction(game, move(game, Direction.EAST), START, 100, 1, 100);
         assertEquals(Terrain.DOOR_CLOSED, game.floor().terrainAt(EAST));
@@ -278,6 +313,79 @@ class GameSessionMovementTest {
         assertEquals(Terrain.DOOR_CLOSED, game.floor().terrainAt(door));
         assertEquals(recording, game.recording());
         assertTrue(actorTurns.isEmpty());
+    }
+
+    @Test
+    void enteringBurningGrassDealsDamageImmediatelyAndFireExpiresOnLaterTurns() {
+        GameSession game = openRoom();
+        game.floor().setTerrain(EAST, Terrain.TALL_GRASS);
+        assertTrue(Hazards.ignite(game, EAST));
+        int hp = game.player().hp();
+
+        assertAction(game, move(game, Direction.EAST), EAST, 100, 1, 100);
+        assertEquals(hp - 2, game.player().hp());
+        assertTrue(game.player().effects().has(EffectType.BURNING));
+        assertEquals(3, game.contents().fireAt(EAST));
+
+        for (int turn = 2; turn <= 4; turn++) {
+            assertAction(game, game.submit(new WaitCommand()), EAST, 100, turn, 100L * turn);
+            assertEquals(hp - 2 * turn, game.player().hp());
+            assertEquals(4 - turn, game.contents().fireAt(EAST));
+        }
+        assertEquals(Terrain.FLOOR, game.floor().terrainAt(EAST));
+    }
+
+    @Test
+    void walkingOverGoldTransfersItOnceAndLeavesOtherItemsOnTheFloor() {
+        GameSession game = openRoom();
+        Item potion = new Potion(Potion.Kind.HASTE, 1);
+        game.placeItem(EAST, new Gold(7));
+        game.placeItem(EAST, potion);
+        int gold = game.player().gold();
+
+        assertAction(game, move(game, Direction.EAST), EAST, 100, 1, 100);
+        assertEquals(gold + 7, game.player().gold());
+        assertEquals(7, game.stats().goldCollected());
+        assertEquals(List.of(potion), game.itemsAt(EAST));
+
+        assertAction(game, move(game, Direction.WEST), START, 100, 2, 200);
+        assertAction(game, move(game, Direction.EAST), EAST, 100, 3, 300);
+        assertEquals(gold + 7, game.player().gold());
+        assertEquals(7, game.stats().goldCollected());
+        assertEquals(List.of(potion), game.itemsAt(EAST));
+    }
+
+    @Test
+    void movementRefreshesVisibilityWhilePreviouslySeenTilesStayExplored() {
+        GameSession game = new GameSession(1L, new FixedFloorSource().add("Corridor",
+                "#############", "#@..........#", "#############"), "Tester");
+        Position farTile = new Position(10, 1);
+        assertFalse(game.floor().isVisible(farTile));
+        assertFalse(game.floor().isExplored(farTile));
+
+        assertAction(game, move(game, Direction.EAST), EAST, 100, 1, 100);
+        assertTrue(game.floor().isVisible(farTile));
+        assertTrue(game.floor().isExplored(farTile));
+
+        assertAction(game, move(game, Direction.WEST), START, 100, 2, 200);
+        assertFalse(game.floor().isVisible(farTile));
+        assertTrue(game.floor().isExplored(farTile));
+    }
+
+    private Monster burningDummyAt(Position position) {
+        Monster monster = new Monster(MonsterType.TRAINING_DUMMY, position, false);
+        monster.applyEffect(EffectType.BURNING, 4, 1);
+        return monster;
+    }
+
+    private List<GameEvent> watchDoorChanges(GameSession game) {
+        List<GameEvent> doorEvents = new ArrayList<>();
+        game.events().subscribe(event -> {
+            if (event.type() == GameEvent.Type.DOOR_CHANGED) {
+                doorEvents.add(event);
+            }
+        });
+        return doorEvents;
     }
 
     /**

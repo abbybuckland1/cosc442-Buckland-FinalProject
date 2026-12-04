@@ -16,6 +16,7 @@ import edu.towson.cosc442.halls7800.entity.MonsterType;
 import edu.towson.cosc442.halls7800.gen.FixedFloorSource;
 import edu.towson.cosc442.halls7800.item.Gold;
 import edu.towson.cosc442.halls7800.item.QuestItem;
+import edu.towson.cosc442.halls7800.quest.Quest;
 import edu.towson.cosc442.halls7800.util.RandomStream;
 import edu.towson.cosc442.halls7800.util.ScriptedRng;
 import edu.towson.cosc442.halls7800.world.Position;
@@ -263,6 +264,25 @@ class CombatTest {
      * Creates and returns a new GameSession with a predefined open room layout for testing purposes.
      * @return A new game session initialized with an open room layout.
      */
+    @Test
+    void creditedMutantKillAdvancesTheActiveTrialOnTheNextTurn() {
+        GameSession game = openRoom();
+        Quest trial = game.quests().get(Quest.Id.MUTATION_TRIAL);
+        trial.start();
+        Monster mutant = addMonster(game, MonsterType.MUTANT);
+        mutant.takeDamage(mutant.hp() - 1);
+        game.setRng(RandomStream.LOOT, new ScriptedRng(99, 99));
+        scriptHit(game);
+
+        assertTrue(Combat.attackWith(game, game.player(), mutant, fixedDamage(1), false).killed());
+        assertFalse(game.scheduler().contains(mutant));
+
+        game.submit(new WaitCommand());
+
+        assertEquals(1, trial.progress());
+        assertEquals(1, game.player().kills());
+    }
+
     private GameSession openRoom() {
         return session("#######", "#.....#", "#@....#", "#.....#", "#######");
     }
