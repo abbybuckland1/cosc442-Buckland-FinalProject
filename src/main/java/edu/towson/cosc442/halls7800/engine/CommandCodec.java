@@ -28,26 +28,36 @@ public final class CommandCodec {
      * @throws IllegalArgumentException if the token is malformed
      */
     public static Command decode(String token) {
+        if (token == null) {
+            throw new IllegalArgumentException("Malformed token 'null'");
+        }
         String[] parts = token.trim().split(":", 2);
         String code = parts[0];
         String arg = parts.length > 1 ? parts[1] : null;
         try {
             return switch (code) {
-                case "M" -> new MoveCommand(Direction.valueOf(arg));
+                case "M" -> new MoveCommand(Direction.valueOf(requireArgument(arg)));
                 case "W" -> new WaitCommand();
                 case "F" -> new SearchCommand();
                 case "G" -> new PickUpCommand();
                 case "S" -> "D".equals(arg) ? StairsCommand.descend() : StairsCommand.ascend();
-                case "X" -> new CloseDoorCommand("*".equals(arg) ? null : Direction.valueOf(arg));
-                case "R" -> new DropCommand(Integer.parseInt(arg));
-                case "U" -> new UseItemCommand(Integer.parseInt(arg));
-                case "T" -> new ThrowCommand(Integer.parseInt(arg));
+                case "X" -> new CloseDoorCommand("*".equals(arg) ? null : Direction.valueOf(requireArgument(arg)));
+                case "R" -> new DropCommand(Integer.parseInt(requireArgument(arg)));
+                case "U" -> new UseItemCommand(Integer.parseInt(requireArgument(arg)));
+                case "T" -> new ThrowCommand(Integer.parseInt(requireArgument(arg)));
                 case "BUY", "SELL", "PERK", "SHOP" -> null;
                 default -> throw new IllegalArgumentException("Unknown token '" + token + "'");
             };
-        } catch (NullPointerException | IllegalArgumentException e) {
+        } catch (IllegalArgumentException e) {
             throw new IllegalArgumentException("Malformed token '" + token + "'", e);
         }
+    }
+
+    private static String requireArgument(String arg) {
+        if (arg == null || arg.isEmpty()) {
+            throw new IllegalArgumentException("Missing command argument");
+        }
+        return arg;
     }
 
     /**

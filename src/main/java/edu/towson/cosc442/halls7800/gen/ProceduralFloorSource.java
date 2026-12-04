@@ -47,10 +47,10 @@ public class ProceduralFloorSource implements FloorSource {
     @Override
     public Floor createFloor(int depth) {
         if (depth == GameRules.HUB_DEPTH) {
-            return FloorParser.parse(Zone.ATRIUM.title(), depth, FixedLayouts.ATRIUM);
+            return FloorParser.parse(Zone.ATRIUM.title(), depth, FixedLayouts.atrium());
         }
         if (depth == GameRules.FINAL_DEPTH) {
-            return FloorParser.parse(Zone.SANCTUM.title(), depth, FixedLayouts.SANCTUM);
+            return FloorParser.parse(Zone.SANCTUM.title(), depth, FixedLayouts.sanctum());
         }
         if (depth < 0 || depth > GameRules.FINAL_DEPTH) {
             throw new IllegalArgumentException("No floor at depth " + depth);
