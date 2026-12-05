@@ -70,7 +70,9 @@ public final class Combat {
 
     private static void signalAttack(GameSession session, Creature attacker, Creature defender, AttackResult result) {
         if (defender.isPlayer() && result.hit()) {
-            session.signal(GameEvent.Type.PLAYER_HURT, defender.position());
+            if (result.damage() > 0 || result.absorbed() == 0) {
+                session.signal(GameEvent.Type.PLAYER_HURT, defender.position());
+            }
         } else if (attacker.isPlayer() || attacker instanceof Companion || defender.isPlayer()) {
             session.signal(result.hit() ? GameEvent.Type.ATTACK_HIT : GameEvent.Type.ATTACK_MISSED, defender.position());
         }

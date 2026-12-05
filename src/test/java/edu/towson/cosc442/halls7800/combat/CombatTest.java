@@ -1,5 +1,6 @@
 package edu.towson.cosc442.halls7800.combat;
 
+import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -281,6 +282,84 @@ class CombatTest {
 
         assertEquals(1, trial.progress());
         assertEquals(1, game.player().kills());
+    }
+
+    @Test
+    void fullyAbsorbedBiteBlocksPoisonAndHurtEvent() {
+        // Arrange
+        GameSession game = openRoom();
+        Monster attacker = addMonster(game, MonsterType.LINKED_LIST_CENTIPEDE);
+        game.player().applyEffect(EffectType.SHIELDED, 3, 4);
+        AttackProfile bite = new AttackProfile(10, 3, 3, DamageType.ARCANE,
+                0, EffectType.POISONED, 100, 2, 2, "bite");
+        int hp = game.player().hp();
+        List<GameEvent> events = listen(game);
+        game.setRng(RandomStream.COMBAT, new ScriptedRng(0, 99, 0, 0));
+
+        // Act
+        AttackResult result = Combat.attackWith(game, attacker, game.player(), bite, false);
+
+        // Assert
+        assertTrue(result.hit());
+        assertEquals(0, result.damage());
+        assertEquals(3, result.absorbed());
+        assertEquals(hp, game.player().hp());
+        assertEquals(1, game.player().effects().magnitude(EffectType.SHIELDED));
+        assertTrue(events.stream().anyMatch(event -> event.type() == GameEvent.Type.MESSAGE
+                && event.message().contains("for 0 (3 absorbed)")));
+        assertAll(
+                () -> assertFalse(game.player().effects().has(EffectType.POISONED), "Poison was applied"),
+                () -> assertTrue(gameplayEvents(events).isEmpty(), "A combat event was sent: " + gameplayEvents(events)));
+    }
+
+    @Test
+    void partiallyAbsorbedBiteStillPoisonsAndSignalsHurt() {
+        // Arrange
+        GameSession game = openRoom();
+        Monster attacker = addMonster(game, MonsterType.LINKED_LIST_CENTIPEDE);
+        game.player().applyEffect(EffectType.SHIELDED, 3, 1);
+        AttackProfile bite = new AttackProfile(10, 3, 3, DamageType.ARCANE,
+                0, EffectType.POISONED, 100, 2, 2, "bite");
+        int hp = game.player().hp();
+        List<GameEvent> events = listen(game);
+        game.setRng(RandomStream.COMBAT, new ScriptedRng(0, 99, 0, 0));
+
+        // Act
+        AttackResult result = Combat.attackWith(game, attacker, game.player(), bite, false);
+
+        // Assert
+        assertTrue(result.hit());
+        assertEquals(2, result.damage());
+        assertEquals(1, result.absorbed());
+        assertEquals(hp - 2, game.player().hp());
+        assertFalse(game.player().effects().has(EffectType.SHIELDED));
+        assertTrue(game.player().effects().has(EffectType.POISONED));
+        assertEquals(List.of(new GameEvent(GameEvent.Type.PLAYER_HURT, null, game.player().position(), 0)),
+                gameplayEvents(events));
+    }
+
+    @Test
+    void unshieldedBiteStillPoisonsAndSignalsHurt() {
+        // Arrange
+        GameSession game = openRoom();
+        Monster attacker = addMonster(game, MonsterType.LINKED_LIST_CENTIPEDE);
+        AttackProfile bite = new AttackProfile(10, 3, 3, DamageType.ARCANE,
+                0, EffectType.POISONED, 100, 2, 2, "bite");
+        int hp = game.player().hp();
+        List<GameEvent> events = listen(game);
+        game.setRng(RandomStream.COMBAT, new ScriptedRng(0, 99, 0, 0));
+
+        // Act
+        AttackResult result = Combat.attackWith(game, attacker, game.player(), bite, false);
+
+        // Assert
+        assertTrue(result.hit());
+        assertEquals(3, result.damage());
+        assertEquals(0, result.absorbed());
+        assertEquals(hp - 3, game.player().hp());
+        assertTrue(game.player().effects().has(EffectType.POISONED));
+        assertEquals(List.of(new GameEvent(GameEvent.Type.PLAYER_HURT, null, game.player().position(), 0)),
+                gameplayEvents(events));
     }
 
     private GameSession openRoom() {
