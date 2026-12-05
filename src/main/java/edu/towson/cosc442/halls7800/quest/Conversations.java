@@ -96,7 +96,7 @@ public final class Conversations {
                         + " of 3 pages. Without them, nobody here agrees on what we're building.\"";
             }
             case READY -> {
-                removeQuestItems(player.inventory(), QuestItem.Kind.REQUIREMENTS_PAGE);
+                removeQuestItems(player.inventory(), QuestItem.Kind.REQUIREMENTS_PAGE, pages.id().goal());
                 pages.complete();
                 player.addGold(REQUIREMENTS_GOLD);
                 Scroll reward = new Scroll(Scroll.Kind.REFACTORING, 1);
@@ -314,10 +314,15 @@ public final class Conversations {
 
     // ----- helpers -----
 
-    private static void removeQuestItems(Inventory pack, QuestItem.Kind kind) {
-        for (Item item : new ArrayList<>(pack.items())) {
-            if (item instanceof QuestItem q && q.kind() == kind) {
-                pack.remove(q, q.quantity());
+    private static void removeQuestItems(Inventory pack, QuestItem.Kind kind, int remaining) {
+        for (QuestItem item : pack.ofType(QuestItem.class)) {
+            if (item.kind() == kind) {
+                int count = Math.min(remaining, item.quantity());
+                pack.remove(item, count);
+                remaining -= count;
+                if (remaining == 0) {
+                    return;
+                }
             }
         }
     }
