@@ -36,3 +36,16 @@
 - Do not automatically commit, push, merge, or close issues.
 - Review GitHub Actions results when available.
 - Summarize all modified files, quality-check results, and remaining concerns for human review before the work is considered complete.
+
+## Code Simplicity and Human Understanding
+
+- Use simple Java syntax whenever possible.
+- Follow the Arrange, Act, Assert testing structure.
+- Include // Arrange, // Act, and // Assert comments.
+- Avoid unnecessarily complex helper methods.
+- Prioritize readable tests with meaningful assertions.
+- Explain unfamiliar syntax and new methods in simple terms.
+- Explain exactly what production code was changed and why.
+- Make sure I understand the changes before approving them.
+- Do not rewrite existing tests just to simplify them.
+- Follow the approach documented in AI_USAGE.md.
