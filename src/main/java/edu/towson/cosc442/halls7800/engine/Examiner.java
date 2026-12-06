@@ -19,6 +19,14 @@ import java.util.List;
  */
 public final class Examiner {
 
+    private static final String BOSS_REVIEW = """
+            Rate My Professors - Anonymous Student Review
+            Quality: 1.0/5
+            Difficulty: 5.0/5
+            Would take again: No
+
+            "asked if he curves the final and he pulled out a weapon. at this point i am paying tuition to be a victim.\"""";
+
     private Examiner() {
     }
 
@@ -72,7 +80,11 @@ public final class Examiner {
             parts.add("On the floor: " + String.join(", ", names) + ".");
         }
         parts.add("Terrain: " + floor.terrainAt(p).appearance().description() + ".");
-        return String.join(" ", parts);
+        String description = String.join(" ", parts);
+        if (session.contents().hasBossDefeatAt(p)) {
+            return description + "\n\n" + BOSS_REVIEW;
+        }
+        return description;
     }
 
     /**

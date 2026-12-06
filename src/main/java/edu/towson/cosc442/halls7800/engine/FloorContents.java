@@ -7,10 +7,12 @@ import edu.towson.cosc442.halls7800.world.Position;
 import edu.towson.cosc442.halls7800.world.Trap;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 
 /**
  * Everything on one floor besides its terrain: monsters, friendly NPCs, traps and piles of items. The session keeps one
@@ -18,11 +20,20 @@ import java.util.Objects;
  */
 public class FloorContents {
 
+    private final Set<Position> bossDefeatTiles = new HashSet<>();
     private final List<Monster> monsters = new ArrayList<>();
     private final Map<Position, List<Item>> piles = new LinkedHashMap<>();
     private final Map<Position, Trap> traps = new LinkedHashMap<>();
     private final List<Npc> npcs = new ArrayList<>();
     private final Map<Position, Integer> fires = new LinkedHashMap<>();
+
+    void recordBossDefeat(Position position) {
+        bossDefeatTiles.add(position);
+    }
+
+    boolean hasBossDefeatAt(Position position) {
+        return bossDefeatTiles.contains(position);
+    }
 
     /** @return the monsters, in the order they were added */
     public List<Monster> monsters() {

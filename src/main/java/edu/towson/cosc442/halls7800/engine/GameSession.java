@@ -242,6 +242,9 @@ public class GameSession {
     public void killMonster(Monster monster, Creature killer) {
         contents().removeMonster(monster);
         scheduler.remove(monster);
+        if (monster.isBoss()) {
+            contents().recordBossDefeat(monster.position());
+        }
         signal(monster.isBoss() ? GameEvent.Type.BOSS_DEFEATED : GameEvent.Type.CREATURE_DIED, monster.position());
         if (monster.stolenGold() > 0) {
             contents().addItem(monster.position(), new Gold(monster.stolenGold()));
