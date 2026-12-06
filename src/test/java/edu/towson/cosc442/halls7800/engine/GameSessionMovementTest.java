@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import edu.towson.cosc442.halls7800.effect.EffectType;
 import edu.towson.cosc442.halls7800.entity.Companion;
+import edu.towson.cosc442.halls7800.entity.CompanionAi;
 import edu.towson.cosc442.halls7800.entity.Monster;
 import edu.towson.cosc442.halls7800.entity.MonsterType;
 import edu.towson.cosc442.halls7800.entity.Npc;
@@ -381,6 +382,66 @@ class GameSessionMovementTest {
         assertEquals(9, belowMonster.hp());
         assertTrue(oldFloorActor.isEmpty());
         assertCompanionOnCurrentFloor(game, companion);
+    }
+
+    @Test
+    void companionOneTurnStunBlocksMovementUntilItExpires() {
+        // Arrange
+        GameSession game = new GameSession(1L, new FixedFloorSource().add("Corridor", "######", "#@...#", "######"), "Tester");
+        assertTrue(game.recruitCompanion());
+        Companion companion = game.companion();
+        companion.setPosition(new Position(4, 1));
+        Position start = companion.position();
+        companion.effects().apply(EffectType.STUNNED, 1, 1);
+
+        // Act
+        int firstTurnCost = CompanionAi.takeTurn(companion, game);
+
+        // Assert
+        assertEquals(start, companion.position());
+        assertEquals(0, companion.effects().remaining(EffectType.STUNNED));
+        assertEquals(100, firstTurnCost);
+
+        // Act
+        int recoveryTurnCost = CompanionAi.takeTurn(companion, game);
+
+        // Assert
+        assertEquals(new Position(3, 1), companion.position());
+        assertEquals(100, recoveryTurnCost);
+    }
+
+    @Test
+    void companionTwoTurnStunBlocksMovementUntilItExpires() {
+        // Arrange
+        GameSession game = new GameSession(1L, new FixedFloorSource().add("Corridor", "######", "#@...#", "######"), "Tester");
+        assertTrue(game.recruitCompanion());
+        Companion companion = game.companion();
+        companion.setPosition(new Position(4, 1));
+        Position start = companion.position();
+        companion.effects().apply(EffectType.STUNNED, 2, 1);
+
+        // Act
+        int firstTurnCost = CompanionAi.takeTurn(companion, game);
+
+        // Assert
+        assertEquals(start, companion.position());
+        assertEquals(1, companion.effects().remaining(EffectType.STUNNED));
+        assertEquals(100, firstTurnCost);
+
+        // Act
+        int secondTurnCost = CompanionAi.takeTurn(companion, game);
+
+        // Assert
+        assertEquals(start, companion.position());
+        assertEquals(0, companion.effects().remaining(EffectType.STUNNED));
+        assertEquals(100, secondTurnCost);
+
+        // Act
+        int recoveryTurnCost = CompanionAi.takeTurn(companion, game);
+
+        // Assert
+        assertEquals(new Position(3, 1), companion.position());
+        assertEquals(100, recoveryTurnCost);
     }
 
     @Test

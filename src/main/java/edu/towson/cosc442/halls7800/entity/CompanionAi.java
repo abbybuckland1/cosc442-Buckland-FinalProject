@@ -42,13 +42,14 @@ public final class CompanionAi {
         int cost = doc.actionCost();
         Floor floor = session.floor();
         doc.syncLevel(session.player().level());
+        boolean stunnedAtStart = doc.effects().has(EffectType.STUNNED);
         session.reportEffects(doc, doc.effects().tick(doc, floor.terrainAt(doc.position())));
         if (!doc.isAlive()) {
             session.companionKnockedOut();
             return cost;
         }
         doc.regenerate();
-        if (doc.effects().has(EffectType.STUNNED)) {
+        if (stunnedAtStart) {
             return cost;
         }
         Monster adjacent = adjacentEnemy(doc, session);

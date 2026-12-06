@@ -65,6 +65,7 @@ public final class MonsterAi {
         Rng rng = session.rng(RandomStream.AI);
         Floor floor = session.floor();
 
+        boolean stunnedAtStart = monster.effects().has(EffectType.STUNNED);
         session.reportEffects(monster, monster.effects().tick(monster, floor.terrainAt(monster.position())));
         if (!monster.isAlive()) {
             session.killMonster(monster, null);
@@ -77,7 +78,7 @@ public final class MonsterAi {
         if (monster.isBoss()) {
             BossAi.checkPhases(monster, session);
         }
-        if (monster.effects().has(EffectType.STUNNED)) {
+        if (stunnedAtStart) {
             return cost;
         }
 

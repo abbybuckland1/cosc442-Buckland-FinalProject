@@ -302,6 +302,64 @@ class MonsterAiTest {
     }
 
     @Test
+    void monsterOneTurnStunBlocksMovementUntilItExpires() {
+        // Arrange
+        GameSession game = corridor();
+        Monster monster = add(game, MonsterType.GIANT_RAT, 5, false);
+        monster.alert();
+        Position start = monster.position();
+        monster.effects().apply(EffectType.STUNNED, 1, 1);
+
+        // Act
+        int firstTurnCost = MonsterAi.takeTurn(monster, game);
+
+        // Assert
+        assertEquals(start, monster.position());
+        assertEquals(0, monster.effects().remaining(EffectType.STUNNED));
+        assertEquals(100, firstTurnCost);
+
+        // Act
+        int recoveryTurnCost = MonsterAi.takeTurn(monster, game);
+
+        // Assert
+        assertEquals(new Position(4, 1), monster.position());
+        assertEquals(100, recoveryTurnCost);
+    }
+
+    @Test
+    void monsterTwoTurnStunBlocksMovementUntilItExpires() {
+        // Arrange
+        GameSession game = corridor();
+        Monster monster = add(game, MonsterType.GIANT_RAT, 5, false);
+        monster.alert();
+        Position start = monster.position();
+        monster.effects().apply(EffectType.STUNNED, 2, 1);
+
+        // Act
+        int firstTurnCost = MonsterAi.takeTurn(monster, game);
+
+        // Assert
+        assertEquals(start, monster.position());
+        assertEquals(1, monster.effects().remaining(EffectType.STUNNED));
+        assertEquals(100, firstTurnCost);
+
+        // Act
+        int secondTurnCost = MonsterAi.takeTurn(monster, game);
+
+        // Assert
+        assertEquals(start, monster.position());
+        assertEquals(0, monster.effects().remaining(EffectType.STUNNED));
+        assertEquals(100, secondTurnCost);
+
+        // Act
+        int recoveryTurnCost = MonsterAi.takeTurn(monster, game);
+
+        // Assert
+        assertEquals(new Position(4, 1), monster.position());
+        assertEquals(100, recoveryTurnCost);
+    }
+
+    @Test
     /**
      * Ensures that a stunned monster processes effect durations and spends hasted energy cost without performing an attack.
      */
