@@ -4,12 +4,12 @@
 
 1. Create an issue describing the problem or improvement.
 2. Assign appropriate labels.
-3. Create a separate branch for significant changes.
+3. Investigate the issue
 4. Implement changes and run relevant quality checks locally.
 5. Commit changes with descriptive messages referencing the issue.
-6. Create a pull request for changes made on separate branches.
-7. Verify GitHub Actions results before merging.
-8. Document the results and close the issue after verification.
+6. Push changes to main or create a pull request if using a separate branch.
+7. Verify GitHub Actions results.
+8. Document results and close the issue after verification.
 
 ## AI Agent Instructions
 
