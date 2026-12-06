@@ -16,6 +16,8 @@ import edu.towson.cosc442.halls7800.item.Item;
 import edu.towson.cosc442.halls7800.item.KeyItem;
 import edu.towson.cosc442.halls7800.item.Potion;
 import edu.towson.cosc442.halls7800.quest.Quest;
+import edu.towson.cosc442.halls7800.util.RandomStream;
+import edu.towson.cosc442.halls7800.util.ScriptedRng;
 import edu.towson.cosc442.halls7800.world.Direction;
 import edu.towson.cosc442.halls7800.world.Floor;
 import edu.towson.cosc442.halls7800.world.Position;
@@ -248,6 +250,38 @@ class GameSessionMovementTest {
         assertAction(game, result, START, 100, 1, 100);
         assertEquals(sign.text(), result.message());
         assertEquals(List.of(new GameEvent(GameEvent.Type.TALKED, sign.name(), SOUTH_EAST, 0)), talkEvents);
+    }
+
+    @Test
+    void confusedStumbleIntoNpcSpendsTurnWithoutMovingOrTalking() {
+        // Arrange
+        GameSession game = openRoom();
+        game.contents().addNpc(new Npc(Npc.Role.SIGN, EAST, "Read this sign."));
+        game.player().effects().apply(EffectType.CONFUSED, 2, 1);
+        game.setRng(RandomStream.EFFECTS, new ScriptedRng(0, Direction.EAST.ordinal()));
+        List<GameEvent> talkEvents = watchTalkEvents(game);
+
+        // Act
+        CommandResult result = move(game, Direction.SOUTH);
+
+        // Assert
+        assertAction(game, result, START, 100, 1, 100);
+        assertEquals("You stumble about in confusion.", result.message());
+        assertTrue(talkEvents.isEmpty());
+    }
+
+    @Test
+    void confusedStumbleOntoEmptyTileMovesPlayer() {
+        // Arrange
+        GameSession game = openRoom();
+        game.player().effects().apply(EffectType.CONFUSED, 2, 1);
+        game.setRng(RandomStream.EFFECTS, new ScriptedRng(0, Direction.EAST.ordinal()));
+
+        // Act
+        CommandResult result = move(game, Direction.SOUTH);
+
+        // Assert
+        assertAction(game, result, EAST, 100, 1, 100);
     }
 
     @ParameterizedTest
