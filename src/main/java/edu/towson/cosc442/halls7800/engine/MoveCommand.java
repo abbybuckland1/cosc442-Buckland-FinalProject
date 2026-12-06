@@ -64,6 +64,9 @@ public record MoveCommand(Direction direction) implements Command {
         }
         Npc npc = session.npcAt(target);
         if (npc != null && !stumbled) {
+            if (!floor.canStep(from, actual, false)) {
+                return CommandResult.rejected("You can't reach " + npc.name() + " from here.");
+            }
             session.publish(new GameEvent(GameEvent.Type.TALKED, npc.name(), target, floor.depth()));
             return CommandResult.acted(cost, Conversations.talk(session, npc));
         }
@@ -133,6 +136,9 @@ public record MoveCommand(Direction direction) implements Command {
         if (terrain == Terrain.DOOR_LOCKED) {
             if (stumbled) {
                 return CommandResult.acted(cost, "You stumble into a locked door.");
+            }
+            if (actual.isDiagonal()) {
+                return CommandResult.rejected("You can't reach the door from that angle.");
             }
             return unlock(session, player, floor, target, cost);
         }

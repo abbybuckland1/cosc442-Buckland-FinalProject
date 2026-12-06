@@ -9,6 +9,7 @@ import edu.towson.cosc442.halls7800.effect.EffectType;
 import edu.towson.cosc442.halls7800.entity.Companion;
 import edu.towson.cosc442.halls7800.entity.Monster;
 import edu.towson.cosc442.halls7800.entity.MonsterType;
+import edu.towson.cosc442.halls7800.entity.Npc;
 import edu.towson.cosc442.halls7800.gen.FixedFloorSource;
 import edu.towson.cosc442.halls7800.item.Gold;
 import edu.towson.cosc442.halls7800.item.Item;
@@ -172,6 +173,81 @@ class GameSessionMovementTest {
         assertEquals(unlocked ? 1 : 0, vaultQuest.progress());
         assertEquals(unlocked ? List.of(new GameEvent(GameEvent.Type.DOOR_CHANGED, null, EAST, 0))
                 : List.of(), doorEvents);
+    }
+
+
+    @Test
+    void diagonalAttemptKeepsVaultLocked() {
+        // Arrange
+        GameSession game = openRoom();
+        game.floor().setTerrain(SOUTH_EAST, Terrain.DOOR_LOCKED);
+        KeyItem key = new KeyItem(0);
+        assertTrue(game.player().inventory().add(key));
+        Quest vaultQuest = game.quests().get(Quest.Id.SECURE_VAULTS);
+        vaultQuest.start();
+        List<GameEvent> doorEvents = watchDoorChanges(game);
+
+        // Act
+        CommandResult result = move(game, Direction.SOUTH_EAST);
+
+        // Assert
+        assertEquals(Terrain.DOOR_LOCKED, game.floor().terrainAt(SOUTH_EAST));
+        assertAction(game, result, START, 0, 0, 0);
+        assertEquals(List.of(key), game.player().inventory().ofType(KeyItem.class));
+        assertEquals(0, vaultQuest.progress());
+        assertTrue(doorEvents.isEmpty());
+    }
+
+    @Test
+    void wallBlocksDiagonalNpcInteraction() {
+        // Arrange
+        GameSession game = openRoom();
+        game.floor().setTerrain(EAST, Terrain.WALL);
+        Npc sign = new Npc(Npc.Role.SIGN, SOUTH_EAST, "Read this sign.");
+        game.contents().addNpc(sign);
+        List<GameEvent> talkEvents = watchTalkEvents(game);
+
+        // Act
+        CommandResult result = move(game, Direction.SOUTH_EAST);
+
+        // Assert
+        assertTrue(talkEvents.isEmpty(), "A blocked move should not trigger a conversation.");
+        assertAction(game, result, START, 0, 0, 0);
+        assertFalse(sign.text().equals(result.message()));
+    }
+
+    @Test
+    void sideAdjacentNpcInteractionWorks() {
+        // Arrange
+        GameSession game = openRoom();
+        Npc sign = new Npc(Npc.Role.SIGN, EAST, "Read this sign.");
+        game.contents().addNpc(sign);
+        List<GameEvent> talkEvents = watchTalkEvents(game);
+
+        // Act
+        CommandResult result = move(game, Direction.EAST);
+
+        // Assert
+        assertAction(game, result, START, 100, 1, 100);
+        assertEquals(sign.text(), result.message());
+        assertEquals(List.of(new GameEvent(GameEvent.Type.TALKED, sign.name(), EAST, 0)), talkEvents);
+    }
+
+    @Test
+    void clearDiagonalNpcInteractionWorks() {
+        // Arrange
+        GameSession game = openRoom();
+        Npc sign = new Npc(Npc.Role.SIGN, SOUTH_EAST, "Read this sign.");
+        game.contents().addNpc(sign);
+        List<GameEvent> talkEvents = watchTalkEvents(game);
+
+        // Act
+        CommandResult result = move(game, Direction.SOUTH_EAST);
+
+        // Assert
+        assertAction(game, result, START, 100, 1, 100);
+        assertEquals(sign.text(), result.message());
+        assertEquals(List.of(new GameEvent(GameEvent.Type.TALKED, sign.name(), SOUTH_EAST, 0)), talkEvents);
     }
 
     @ParameterizedTest
@@ -378,6 +454,16 @@ class GameSessionMovementTest {
         Monster monster = new Monster(MonsterType.TRAINING_DUMMY, position, false);
         monster.applyEffect(EffectType.BURNING, 4, 1);
         return monster;
+    }
+
+    private List<GameEvent> watchTalkEvents(GameSession game) {
+        List<GameEvent> talkEvents = new ArrayList<>();
+        game.events().subscribe(event -> {
+            if (event.type() == GameEvent.Type.TALKED) {
+                talkEvents.add(event);
+            }
+        });
+        return talkEvents;
     }
 
     private List<GameEvent> watchDoorChanges(GameSession game) {
