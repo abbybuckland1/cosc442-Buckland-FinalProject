@@ -80,6 +80,15 @@ public final class Examiner {
             parts.add("On the floor: " + String.join(", ", names) + ".");
         }
         parts.add("Terrain: " + floor.terrainAt(p).appearance().description() + ".");
+        if (FloorContents.isShrine(floor, p)) {
+            int charges = session.contents().shrineChargesAt(p);
+            if (charges == 0) {
+                parts.add("The shrine altar is dormant.");
+            } else {
+                String unit = charges == 1 ? " charge" : " charges";
+                parts.add("The shrine altar has " + charges + unit + " left.");
+            }
+        }
         String description = String.join(" ", parts);
         if (session.contents().hasBossDefeatAt(p)) {
             return description + "\n\n" + BOSS_REVIEW;

@@ -2,7 +2,9 @@ package edu.towson.cosc442.halls7800.engine;
 
 import edu.towson.cosc442.halls7800.entity.Player;
 import edu.towson.cosc442.halls7800.item.EquippableItem;
+import edu.towson.cosc442.halls7800.item.Identification;
 import edu.towson.cosc442.halls7800.item.Item;
+import edu.towson.cosc442.halls7800.world.Position;
 
 /**
  * Drops a whole stack from the pack onto the floor. Equipped items are unequipped first, unless
@@ -37,7 +39,37 @@ public record DropCommand(int slot) implements Command {
         }
         String description = session.describe(item);
         player.inventory().remove(item, item.quantity());
-        session.placeItem(player.position(), item);
-        return CommandResult.acted(player.actionCost(), "You drop " + description + ".");
+        Position position = player.position();
+        session.placeItem(position, item);
+        String message = "You drop " + description + ".";
+        if (FloorContents.isShrine(session.currentFloor(), position)) {
+            message += applyShrine(session, position, item);
+        }
+        return CommandResult.acted(player.actionCost(), message);
+    }
+
+    private static String applyShrine(GameSession session, Position position, Item item) {
+        FloorContents contents = session.contents();
+        int charges = contents.shrineChargesAt(position);
+        if (charges == 0) {
+            return "";
+        }
+
+        Identification identification = session.identification();
+        if (!identification.isIdentified(item)) {
+            identification.identify(item);
+            contents.setShrineCharges(position, charges - 1);
+            String revealed = " The shrine reveals " + session.describe(item) + ".";
+            if (item instanceof EquippableItem equipment) {
+                revealed += equipment.isCursed() ? " It is cursed." : " It is not cursed.";
+            }
+            return revealed;
+        }
+        if (charges >= 2 && item instanceof EquippableItem equipment && equipment.isCursed()) {
+            equipment.removeCurse();
+            contents.setShrineCharges(position, charges - 2);
+            return " The shrine lifts the curse, leaving " + session.describe(item) + ".";
+        }
+        return "";
     }
 }

@@ -3,7 +3,9 @@ package edu.towson.cosc442.halls7800.engine;
 import edu.towson.cosc442.halls7800.entity.Monster;
 import edu.towson.cosc442.halls7800.entity.Npc;
 import edu.towson.cosc442.halls7800.item.Item;
+import edu.towson.cosc442.halls7800.world.FloorView;
 import edu.towson.cosc442.halls7800.world.Position;
+import edu.towson.cosc442.halls7800.world.Terrain;
 import edu.towson.cosc442.halls7800.world.Trap;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -20,12 +22,28 @@ import java.util.Set;
  */
 public class FloorContents {
 
+    private static final int INITIAL_SHRINE_CHARGES = 3;
+
+    private final Map<Position, Integer> shrineCharges = new LinkedHashMap<>();
     private final Set<Position> bossDefeatTiles = new HashSet<>();
     private final List<Monster> monsters = new ArrayList<>();
     private final Map<Position, List<Item>> piles = new LinkedHashMap<>();
     private final Map<Position, Trap> traps = new LinkedHashMap<>();
     private final List<Npc> npcs = new ArrayList<>();
     private final Map<Position, Integer> fires = new LinkedHashMap<>();
+
+    static boolean isShrine(FloorView floor, Position position) {
+        return floor.depth() > GameRules.HUB_DEPTH && floor.depth() < GameRules.FINAL_DEPTH
+                && floor.terrainAt(position) == Terrain.ALTAR;
+    }
+
+    int shrineChargesAt(Position position) {
+        return shrineCharges.getOrDefault(position, INITIAL_SHRINE_CHARGES);
+    }
+
+    void setShrineCharges(Position position, int remaining) {
+        shrineCharges.put(position, remaining);
+    }
 
     void recordBossDefeat(Position position) {
         bossDefeatTiles.add(position);
